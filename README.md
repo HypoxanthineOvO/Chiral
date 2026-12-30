@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563EB.svg)](LICENSE)
 [![Formats](https://img.shields.io/badge/Formats-Chiral--3.5%20%7C%20Chiral--4.5%20%7C%20Chiral--KV--3.5-E11D48.svg)](docs/format_spec.md)
 [![Inference Engine](https://img.shields.io/badge/Consumer%20GPU%20Engine-llama.cpp--chiral-0D9488.svg)](https://github.com/HypoxanthineOvO/llama.cpp-chiral)
-[![Paper](https://img.shields.io/badge/Paper-arXiv%20(Coming%20Soon)-475569.svg)](#citation)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.42837-B31B1B.svg)](https://arxiv.org/abs/2612.42837)
 
 **English** · [简体中文](README_ZH.md) · [What is Chiral?](#what-is-chiral) · [Reference Implementation](#standalone-reference-implementation) · [Consumer-GPU Engine](#consumer-gpu-inference-toolkit-llamacpp-chiral) · [Benchmarks](#verified-benchmarks) · [Citation](#citation)
 
@@ -131,7 +131,7 @@ Short-context (`2K`) RTX 4090 decode with `Chiral-KV-3.5` reaches **`160.0 t/s`*
 
 ## Roadmap
 
-- **Current (`v0.1`):** Bit-exact `Chiral-3.5` & `Chiral-4.5` reference codecs, full `llama.cpp-chiral` CPU/CUDA engine, data-free `Chiral-KV-3.5`, 24 GB RTX 4090 1M+MTP & 32 GB RTX 5090 deployment, opt-in offline second-order refinement.
+- **Current (`v1.0`):** Bit-exact `Chiral-3.5` & `Chiral-4.5` reference codecs, full `llama.cpp-chiral` CPU/CUDA engine, data-free `Chiral-KV-3.5`, 24 GB RTX 4090 1M+MTP & 32 GB RTX 5090 deployment, opt-in offline second-order refinement.
 - **Next:** Tail-rollback QSA table updates for faster 1M+MTP decode, KL-sensitivity `3.5 + 4.5` mixed precision, and next-generation mathematically structured formats (such as 4.0-bit `Chiral v2`) plus additional inference backends.
 
 ---
@@ -140,11 +140,15 @@ Short-context (`2K`) RTX 4090 decode with `Chiral-KV-3.5` reaches **`160.0 t/s`*
 
 ```bibtex
 @article{he2026chiral,
-  title   = {Chiral: A 3.5-Bit Mirrored-Coset Format and Microarchitecture for Low-Bit LLM Inference},
-  author  = {He, Yunxiang and Chen, Quanyu and Lou, Xin},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2026},
-  note    = {Equal contribution: Yunxiang He and Quanyu Chen; corresponding author: Xin Lou (ShanghaiTech University)}
+  title         = {Chiral: A 3.5-Bit Mirrored-Coset Format and Microarchitecture for Low-Bit LLM Inference},
+  author        = {He, Yunxiang and Chen, Quanyu and Lou, Xin},
+  journal       = {arXiv preprint arXiv:2612.42837},
+  year          = {2026},
+  eprint        = {2612.42837},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AR},
+  url           = {https://arxiv.org/abs/2612.42837},
+  note          = {Equal contribution: Yunxiang He and Quanyu Chen; corresponding author: Xin Lou (ShanghaiTech University)}
 }
 ```
 

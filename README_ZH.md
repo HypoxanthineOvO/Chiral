@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563EB.svg)](LICENSE)
 [![Formats](https://img.shields.io/badge/Formats-Chiral--3.5%20%7C%20Chiral--4.5%20%7C%20Chiral--KV--3.5-E11D48.svg)](docs/format_spec.md)
 [![Inference Engine](https://img.shields.io/badge/消费级单卡推理引擎-llama.cpp--chiral-0D9488.svg)](https://github.com/HypoxanthineOvO/llama.cpp-chiral)
-[![Paper](https://img.shields.io/badge/Paper-arXiv%20(即将挂出)-475569.svg)](#引用)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.42837-B31B1B.svg)](https://arxiv.org/abs/2612.42837)
 
 [English](README.md) · **简体中文** · [什么是 Chiral](#什么是-chiral) · [独立参考实现](#独立参考实现) · [消费级推理引擎](#消费级单卡推理工具包llamacpp-chiral) · [实测结果](#实测结果) · [引用](#引用)
 
@@ -131,7 +131,7 @@ python3 reference/test_reference.py
 
 ## 演进路线
 
-- **当前（`v0.1`）：** `Chiral-3.5` / `Chiral-4.5` 独立参考编解码器、完整 `llama.cpp-chiral` CPU/CUDA 推理引擎、无数据拟合 `Chiral-KV-3.5`、24 GB 4090 1M+MTP 与 32 GB 5090 实测验证、可选离线二阶精炼。
+- **当前（`v1.0`）：** `Chiral-3.5` / `Chiral-4.5` 独立参考编解码器、完整 `llama.cpp-chiral` CPU/CUDA 推理引擎、无数据拟合 `Chiral-KV-3.5`、24 GB 4090 1M+MTP 与 32 GB 5090 实测验证、可选离线二阶精炼。
 - **后续方向：** 1M+MTP 尾退回滚加速、KL 敏感度 `3.5 + 4.5` 混合精度，以及新一代数学结构化低比特格式（如 4.0-bit `Chiral v2`）与更多推理后端。
 
 ---
@@ -140,11 +140,15 @@ python3 reference/test_reference.py
 
 ```bibtex
 @article{he2026chiral,
-  title   = {Chiral: A 3.5-Bit Mirrored-Coset Format and Microarchitecture for Low-Bit LLM Inference},
-  author  = {He, Yunxiang and Chen, Quanyu and Lou, Xin},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2026},
-  note    = {Equal contribution: Yunxiang He and Quanyu Chen; corresponding author: Xin Lou (ShanghaiTech University)}
+  title         = {Chiral: A 3.5-Bit Mirrored-Coset Format and Microarchitecture for Low-Bit LLM Inference},
+  author        = {He, Yunxiang and Chen, Quanyu and Lou, Xin},
+  journal       = {arXiv preprint arXiv:2612.42837},
+  year          = {2026},
+  eprint        = {2612.42837},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AR},
+  url           = {https://arxiv.org/abs/2612.42837},
+  note          = {Equal contribution: Yunxiang He and Quanyu Chen; corresponding author: Xin Lou (ShanghaiTech University)}
 }
 ```
 
