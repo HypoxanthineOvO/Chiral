@@ -447,6 +447,143 @@ class TestModulesAndCalibration(unittest.TestCase):
             self.assertEqual(set(imp_t.keys()), {"0", "1"})
             self.assertEqual(set(imp_tup.keys()), {"0", "1"})
 
+    def test_quantize_model_shared_modules_and_tied_weights(self):
+        class AliasedAndTiedModel(nn.Module):
+            def __init__(self, vocab: int = 96, d: int = 64):
+                super().__init__()
+                self.embed = nn.Embedding(vocab, d)
+                shared = nn.Linear(d, d, bias=False)
+                self.alias_a = shared
+                self.alias_b = shared
+                self.tied_a = nn.Linear(d, d, bias=True)
+                self.tied_b = nn.Linear(d, d, bias=True)
+                self.tied_b.weight = self.tied_a.weight
+                self.lm_head = nn.Linear(d, vocab, bias=False)
+                self.lm_head.weight = self.embed.weight
+
+            def forward(self, ids: torch.Tensor) -> torch.Tensor:
+                h = self.embed(ids)
+                h = self.alias_b(self.alias_a(h))
+                h = self.tied_b(self.tied_a(h))
+                return self.lm_head(h)
+
+        torch.manual_seed(11)
+        for device in _available_devices():
+            with self.subTest(device=str(device)):
+                model = AliasedAndTiedModel().to(device)
+                self.assertIs(model.alias_a, model.alias_b)
+                self.assertIs(model.lm_head.weight, model.embed.weight)
+                self.assertIs(model.tied_a.weight, model.tied_b.weight)
+
+                # (a) inplace=False preserves original and keeps aliasing + ties.
+                q_copy, stats = quantize_model(
+                    model,
+                    fmt="chiral_35",
+                    skip_modules=(),
+                    packed=True,
+                    inplace=False,
+                    return_stats=True,
+                )
+                self.assertIsInstance(model.alias_a, nn.Linear)
+                self.assertIsInstance(model.alias_b, nn.Linear)
+                self.assertIs(model.alias_a, model.alias_b)
+                self.assertIsInstance(q_copy.alias_a, ChiralLinear)
+                self.assertIs(q_copy.alias_a, q_copy.alias_b)
+                self.assertEqual(stats["quantized_layers"], 1)
+                self.assertEqual(
+                    stats["original_weight_bytes"], 64 * 64 * 4
+                )
+                self.assertEqual(
+                    stats["quantized_weight_bytes"], 64 * (64 // 32) * 14
+                )
+                # Tied weights skipped and preserved.
+                self.assertIsInstance(q_copy.lm_head, nn.Linear)
+                self.assertIs(q_copy.lm_head.weight, q_copy.embed.weight)
+                self.assertIsInstance(q_copy.tied_a, nn.Linear)
+                self.assertIsInstance(q_copy.tied_b, nn.Linear)
+                self.assertIs(q_copy.tied_a.weight, q_copy.tied_b.weight)
+                self.assertEqual(
+                    sorted(stats["skipped_tied"]), ["lm_head", "tied_a", "tied_b"]
+                )
+                self.assertEqual(stats["skipped_layers"], 3)
+
+                # (b) Skipping one alias skips all aliases of that shared instance.
+                q_skip, skip_stats = quantize_model(
+                    model,
+                    fmt="chiral_35",
+                    skip_modules=("alias_b",),
+                    inplace=False,
+                    return_stats=True,
+                )
+                self.assertIsInstance(q_skip.alias_a, nn.Linear)
+                self.assertIsInstance(q_skip.alias_b, nn.Linear)
+                self.assertIs(q_skip.alias_a, q_skip.alias_b)
+                self.assertEqual(sorted(skip_stats["skipped_by_name"]), ["alias_a", "alias_b"])
+                self.assertEqual(skip_stats["quantized_layers"], 0)
+
+                # (c) allow_untie=True explicitly allows quantizing tied Linear layers.
+                q_untie, untie_stats = quantize_model(
+                    model,
+                    fmt="chiral_45",
+                    skip_modules=(),
+                    inplace=False,
+                    allow_untie=True,
+                    return_stats=True,
+                )
+                self.assertIs(q_untie.alias_a, q_untie.alias_b)
+                self.assertIsInstance(q_untie.alias_a, ChiralLinear)
+                self.assertIsInstance(q_untie.tied_a, ChiralLinear)
+                self.assertIsInstance(q_untie.tied_b, ChiralLinear)
+                self.assertIsInstance(q_untie.lm_head, ChiralLinear)
+                self.assertIsInstance(q_untie.embed, nn.Embedding)
+                self.assertEqual(untie_stats["quantized_layers"], 4)
+                self.assertEqual(untie_stats["skipped_tied"], [])
+
+                # (d) inplace=True replaces both alias paths with the same ChiralLinear.
+                quantize_model(model, fmt="chiral_35", skip_modules=(), inplace=True)
+                self.assertIsInstance(model.alias_a, ChiralLinear)
+                self.assertIs(model.alias_a, model.alias_b)
+                self.assertIs(model.lm_head.weight, model.embed.weight)
+                self.assertIs(model.tied_a.weight, model.tied_b.weight)
+
+                ids = torch.randint(0, 96, (2, 8), device=device)
+                with torch.no_grad():
+                    self.assertTrue(torch.isfinite(model(ids)).all())
+
+    def test_collect_activation_importance_preserves_mixed_train_eval(self):
+        class MixedStateModel(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.fc1 = nn.Linear(64, 64)
+                self.drop1 = nn.Dropout(0.5)
+                self.fc2 = nn.Linear(64, 64)
+                self.drop2 = nn.Dropout(0.5)
+
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
+                return self.drop2(self.fc2(self.drop1(self.fc1(x))))
+
+        for device in _available_devices():
+            with self.subTest(device=str(device)):
+                model = MixedStateModel().to(device)
+                model.train()
+                model.fc1.eval()
+                model.drop1.eval()
+                model.fc2.train()
+                model.drop2.train()
+                expected = {name: m.training for name, m in model.named_modules()}
+                self.assertEqual(
+                    expected,
+                    {"": True, "fc1": False, "drop1": False, "fc2": True, "drop2": True},
+                )
+
+                imp = collect_activation_importance(
+                    model, [torch.randn(4, 64, device=device)], max_tokens=4
+                )
+                self.assertEqual(set(imp.keys()), {"fc1", "fc2"})
+                actual = {name: m.training for name, m in model.named_modules()}
+                self.assertEqual(actual, expected)
+                self.assertEqual(len(model._forward_pre_hooks), 0)
+
 
 class TestThroughput(unittest.TestCase):
     @unittest.skipUnless(torch.cuda.is_available(), "CUDA required for GPU throughput test")

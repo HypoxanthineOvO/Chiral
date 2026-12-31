@@ -242,6 +242,42 @@ class ChiralLinear(nn.Module):
         return ", ".join(parts)
 
 
+def _collect_shared_weight_module_ids(root: nn.Module) -> set[int]:
+    """Return IDs of ``nn.Linear`` modules whose ``weight`` is shared with another module."""
+    param_owners: Dict[int, set[int]] = {}
+    ptr_owners: Dict[Tuple[str, int, int], set[int]] = {}
+
+    for module in root.modules():
+        mid = id(module)
+        for _pname, param in module.named_parameters(recurse=False):
+            if param is None:
+                continue
+            param_owners.setdefault(id(param), set()).add(mid)
+            ptr = param.data_ptr()
+            if ptr != 0:
+                dev = param.device
+                key = (dev.type, -1 if dev.index is None else dev.index, ptr)
+                ptr_owners.setdefault(key, set()).add(mid)
+
+    tied_linear_ids: set[int] = set()
+    for module in root.modules():
+        if not isinstance(module, nn.Linear):
+            continue
+        w = module.weight
+        owners = param_owners.get(id(w), set())
+        if len(owners) > 1:
+            tied_linear_ids.add(id(module))
+            continue
+        ptr = w.data_ptr()
+        if ptr != 0:
+            dev = w.device
+            key = (dev.type, -1 if dev.index is None else dev.index, ptr)
+            if len(ptr_owners.get(key, set())) > 1:
+                tied_linear_ids.add(id(module))
+
+    return tied_linear_ids
+
+
 def quantize_model(
     model: nn.Module,
     fmt: str = "chiral_35",
@@ -253,6 +289,7 @@ def quantize_model(
     compute_dtype: Optional[torch.dtype] = None,
     inplace: bool = True,
     return_stats: bool = False,
+    allow_untie: bool = False,
 ) -> Union[nn.Module, Tuple[nn.Module, Dict[str, Any]]]:
     """Replace eligible ``nn.Linear`` layers in ``model`` with ``ChiralLinear``.
 
@@ -260,35 +297,60 @@ def quantize_model(
     whose name matches ``skip_modules`` are left unchanged and recorded in the
     quantization stats dictionary (attached as ``model.chiral_stats`` and
     optionally returned when ``return_stats=True``).
+
+    If multiple attribute paths alias the exact same ``nn.Linear`` instance,
+    every alias is replaced with the same ``ChiralLinear`` instance (unless any
+    alias matches ``skip_modules``, in which case all aliases are skipped).
+    If an ``nn.Linear`` shares its ``weight`` parameter/storage with another
+    distinct module (for example tied ``lm_head.weight`` and
+    ``embed_tokens.weight``), it is skipped and recorded in ``skipped_tied``
+    unless ``allow_untie=True``.
     """
     fmt = normalize_format(fmt)
     target_model = model if inplace else copy.deepcopy(model)
 
-    targets = [
-        (name, module)
-        for name, module in target_model.named_modules()
-        if isinstance(module, nn.Linear)
-    ]
+    # Group all attribute paths by unique nn.Linear instance to handle module aliasing.
+    linear_aliases: Dict[int, list[Tuple[str, nn.Linear]]] = {}
+    for name, module in target_model.named_modules(remove_duplicate=False):
+        if isinstance(module, nn.Linear):
+            linear_aliases.setdefault(id(module), []).append((name, module))
+
+    tied_linear_ids = (
+        set() if allow_untie else _collect_shared_weight_module_ids(target_model)
+    )
 
     skipped_by_name = []
     skipped_too_small = []
     skipped_non_multiple = []
+    skipped_tied = []
     quantized_names = []
     original_bytes = 0
     quantized_bytes = 0
 
-    for name, module in targets:
-        if _should_skip(name, skip_modules):
-            skipped_by_name.append(name)
+    for mid, aliases in linear_aliases.items():
+        names = [n for n, _ in aliases]
+        module = aliases[0][1]
+
+        if any(_should_skip(n, skip_modules) for n in names):
+            skipped_by_name.extend(names)
             continue
         if module.in_features < min_in_features:
-            skipped_too_small.append(name)
+            skipped_too_small.extend(names)
             continue
         if module.in_features % BLOCK_SIZE != 0:
-            skipped_non_multiple.append(name)
+            skipped_non_multiple.extend(names)
+            continue
+        if mid in tied_linear_ids:
+            skipped_tied.extend(names)
             continue
 
-        imp = None if importance_map is None else importance_map.get(name)
+        imp = None
+        if importance_map is not None:
+            for n in names:
+                if n in importance_map:
+                    imp = importance_map[n]
+                    break
+
         q_mod = ChiralLinear.from_linear(
             module,
             fmt=fmt,
@@ -300,19 +362,24 @@ def quantize_model(
         orig_w = module.weight
         original_bytes += orig_w.numel() * orig_w.element_size()
         quantized_bytes += q_mod.weight_nbytes
-        _set_submodule(target_model, name, q_mod)
-        quantized_names.append(name)
+        for n in names:
+            _set_submodule(target_model, n, q_mod)
+        quantized_names.append(names[0])
 
     stats: Dict[str, Any] = {
         "format": fmt,
         "packed": packed,
         "quantized_layers": len(quantized_names),
         "skipped_layers": (
-            len(skipped_by_name) + len(skipped_too_small) + len(skipped_non_multiple)
+            len(skipped_by_name)
+            + len(skipped_too_small)
+            + len(skipped_non_multiple)
+            + len(skipped_tied)
         ),
         "skipped_by_name": skipped_by_name,
         "skipped_too_small": skipped_too_small,
         "skipped_non_multiple_of_32": skipped_non_multiple,
+        "skipped_tied": skipped_tied,
         "original_weight_bytes": original_bytes,
         "quantized_weight_bytes": quantized_bytes,
         "compression_ratio": (

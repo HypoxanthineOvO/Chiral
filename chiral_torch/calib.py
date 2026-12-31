@@ -117,7 +117,8 @@ def collect_activation_importance(
     if not handles:
         return {}
 
-    was_training = model.training
+    # Record per-submodule training flags (preorder) so mixed train/eval states survive.
+    training_states = {m: m.training for m in model.modules()}
     try:
         model.eval()
         with torch.no_grad():
@@ -129,7 +130,8 @@ def collect_activation_importance(
     finally:
         for h in handles:
             h.remove()
-        model.train(was_training)
+        for m, state in training_states.items():
+            m.train(state)
 
     importance_map: Dict[str, torch.Tensor] = {}
     for name, sq_sum in sums.items():
