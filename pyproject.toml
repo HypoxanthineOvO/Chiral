@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chiral-torch"
-version = "1.0.0"
+version = "1.1.0"
 description = "Vectorized PyTorch reference package for Chiral-3.5 and Chiral-4.5 mirrored-coset quantization"
 readme = "README.md"
 requires-python = ">=3.9"
