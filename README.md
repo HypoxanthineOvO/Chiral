@@ -33,6 +33,7 @@ This main repository (`Chiral`) holds the **format specification and standalone 
 
 - **Format Specification ([docs/format_spec.md](docs/format_spec.md)):** Bit-exact wire layouts for `Chiral-3.5` (`14 B / 32 weights`), `Chiral-4.5` (`18 B / 32 weights`), `E5M3` scales, mirrored-coset codebooks, and `Chiral-KV-3.5`.
 - **Standalone Reference Codec ([reference/](reference/)):** Self-contained C11/C++17 (`chiral_format.h`) and Python (`chiral_ref.py`) quantize/dequantize implementations plus unit tests (`test_reference.py`), cross-verified bit-for-bit against our production CPU/CUDA kernels.
+- **PyTorch Package ([chiral_torch/](chiral_torch/)):** Installable, vectorized CPU/CUDA PyTorch package (`chiral-torch`) with bit-exact `Chiral-3.5` / `Chiral-4.5` codecs, packed `ChiralLinear` modules, activation-importance calibration, and HuggingFace evaluation example ([examples/eval_hf_model.py](examples/eval_hf_model.py)).
 - **Consumer-GPU Inference Engine ([`llama.cpp-chiral`](https://github.com/HypoxanthineOvO/llama.cpp-chiral)):** Maintained in a dedicated companion repository (detailed below) so the core Chiral format and reference codec stay clean and self-contained here.
 
 > Hardware RTL and 28 nm EDA files from the Chiral paper are maintained separately and are not included in this pure-software release.
@@ -48,11 +49,34 @@ To inspect Chiral's exact bit layout, test quantization error on your own tensor
 | [`reference/chiral_format.h`](reference/chiral_format.h) | Dependency-free C11/C++17 header defining `chiral_block_35` (`14 B`), `chiral_block_45` (`18 B`), `E5M3` scale decoding, mirrored coset tables, and scalar quantize/dequantize |
 | [`reference/chiral_ref.py`](reference/chiral_ref.py) | Pure-Python reference implementation of `Chiral-3.5` & `Chiral-4.5` (pack, unpack, importance-weighted quantize, dequantize) |
 | [`reference/test_reference.py`](reference/test_reference.py) | Self-contained verification suite (wire sizes, chiral symmetry, reserved scales, edge cases, and Python-vs-C bit-exact parity) |
+| [`chiral_torch/`](chiral_torch/) | Installable vectorized PyTorch package (`chiral-torch`) matching the reference bit-for-bit on CPU/CUDA, with `ChiralLinear`, `quantize_model`, and `collect_activation_importance` |
+| [`examples/eval_hf_model.py`](examples/eval_hf_model.py) | End-to-end HuggingFace causal LM calibration, quantization, and WikiText-2 PPL example |
 | [`docs/format_spec.md`](docs/format_spec.md) | Complete wire-format and mathematical specification |
 
 ```bash
 python3 reference/test_reference.py
 ```
+
+### PyTorch Integration (`chiral-torch`)
+
+Install directly from GitHub or locally in editable mode (`torch>=2.0`, optional `[eval]` extras for `transformers` / `datasets`):
+
+```bash
+pip install git+https://github.com/HypoxanthineOvO/Chiral.git
+# or from a local clone:
+pip install -e ".[eval]"
+```
+
+```python
+import torch
+from chiral_torch import collect_activation_importance, quantize_chiral_35, quantize_model
+
+packed = quantize_chiral_35(weight)  # uint8, 14 bytes / 32 weights (bit-exact with reference)
+imp = collect_activation_importance(model, calib_batches, max_tokens=4096)
+model = quantize_model(model, fmt="chiral_35", importance_map=imp, packed=True)
+```
+
+For end-to-end HuggingFace WikiText-2 perplexity evaluation, see [`examples/eval_hf_model.py`](examples/eval_hf_model.py). Run the full PyTorch parity suite with `python3 tests/test_chiral_torch.py`.
 
 ### Format Summary
 

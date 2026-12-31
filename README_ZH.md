@@ -33,6 +33,7 @@
 
 - **格式规范（[docs/format_spec.md](docs/format_spec.md)）：** `Chiral-3.5`（14 B / 32 权重）、`Chiral-4.5`（18 B / 32 权重）、`E5M3` 尺度编码、镜像陪集码表与 `Chiral-KV-3.5` 的位级定义。
 - **独立参考编解码器（[reference/](reference/)）：** 无外部依赖的 C11/C++17（`chiral_format.h`）与 Python（`chiral_ref.py`）参考量化/反量化代码及自测脚本（`test_reference.py`），与生产推理内核逐位一致，方便几分钟内读透全部算法细节或移植到其他框架。
+- **PyTorch 工具包（[chiral_torch/](chiral_torch/)）：** 可直接安装的向量化 CPU/CUDA PyTorch 包（`chiral-torch`），与参考实现逐位一致，提供打包存储的 `ChiralLinear`、激活重要性校准及 HuggingFace 评测示例（[examples/eval_hf_model.py](examples/eval_hf_model.py)）。
 - **消费级单卡推理工具包（[`llama.cpp-chiral`](https://github.com/HypoxanthineOvO/llama.cpp-chiral)）：** 放在独立配套仓库维护（见下文），保持主仓目录清爽。
 
 > 论文中的 28 nm RTL 与 EDA 硬件工程独立维护，不包含在本纯软件开源仓库中。
@@ -48,11 +49,34 @@
 | [`reference/chiral_format.h`](reference/chiral_format.h) | 无依赖 C11/C++17 单头文件：定义 `chiral_block_35`（`14 B`）、`chiral_block_45`（`18 B`）、`E5M3` 解码、镜像码表及标量量化/反量化 |
 | [`reference/chiral_ref.py`](reference/chiral_ref.py) | 纯 Python 参考实现，完整支持 `Chiral-3.5` 与 `Chiral-4.5` 的打包、解包、带权量化与反量化 |
 | [`reference/test_reference.py`](reference/test_reference.py) | 独立自测脚本（校验字节大小、镜像对称性、保留尺度、极端边界，以及 Python 与 C 逐位一致） |
+| [`chiral_torch/`](chiral_torch/) | 可安装的向量化 PyTorch 包（`chiral-torch`），CPU/CUDA 与参考实现逐位一致，含 `ChiralLinear`、`quantize_model` 与 `collect_activation_importance` |
+| [`examples/eval_hf_model.py`](examples/eval_hf_model.py) | HuggingFace 因果语言模型校准、量化与 WikiText-2 PPL 评测示例脚本 |
 | [`docs/format_spec.md`](docs/format_spec.md) | 完整的位级格式与数学规范 |
 
 ```bash
 python3 reference/test_reference.py
 ```
+
+### PyTorch 接入（`chiral-torch`）
+
+支持从 GitHub 或本地直接安装（仅依赖 `torch>=2.0`，可选 `[eval]` 附加依赖 `transformers` / `datasets`）：
+
+```bash
+pip install git+https://github.com/HypoxanthineOvO/Chiral.git
+# 或在本地仓库中可编辑安装：
+pip install -e ".[eval]"
+```
+
+```python
+import torch
+from chiral_torch import collect_activation_importance, quantize_chiral_35, quantize_model
+
+packed = quantize_chiral_35(weight)  # uint8，14 字节 / 32 权重（与参考实现逐位一致）
+imp = collect_activation_importance(model, calib_batches, max_tokens=4096)
+model = quantize_model(model, fmt="chiral_35", importance_map=imp, packed=True)
+```
+
+端到端 HuggingFace WikiText-2 困惑度评测见 [`examples/eval_hf_model.py`](examples/eval_hf_model.py)，完整 PyTorch 逐位一致性与功能测试运行 `python3 tests/test_chiral_torch.py`。
 
 ### 格式规格一览
 
