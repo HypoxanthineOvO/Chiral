@@ -8,6 +8,7 @@
 [![Formats](https://img.shields.io/badge/Formats-Chiral--3.5%20%7C%20Chiral--4.5%20%7C%20Chiral--KV--3.5-E11D48.svg)](docs/format_spec.md)
 [![Inference Engine](https://img.shields.io/badge/Consumer%20GPU%20Engine-llama.cpp--chiral-0D9488.svg)](https://github.com/HypoxanthineOvO/llama.cpp-chiral)
 [![arXiv](https://img.shields.io/badge/arXiv-2612.42837-B31B1B.svg)](https://arxiv.org/abs/2612.42837)
+[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-Pre--Quantized%20GGUFs-F59E0B.svg)](https://huggingface.co/Hypoxanthine/Qwen4-35B-A3B-Chiral-GGUF)
 
 **English** · [简体中文](README_ZH.md) · [What is Chiral?](#what-is-chiral) · [Reference Implementation](#standalone-reference-implementation) · [Consumer-GPU Engine](#consumer-gpu-inference-toolkit-llamacpp-chiral) · [Benchmarks](#verified-benchmarks) · [Citation](#citation)
 
@@ -106,6 +107,10 @@ To validate Chiral under real local-deployment workloads rather than offline fak
 |---|---|---|---|---:|---|
 | **24 GB** (RTX 4090 / 3090) | `Chiral-3.5` (`15.22 GiB`) | `chiral_35` (data-free) | **Full 1M + MTP (`d=2`)** | **`22.30 GiB`** | `192.6 t/s` (2K) · `157.1 t/s` (32K) · `98.3 t/s` (512K) · `58.9 t/s` (1M) |
 | **32 GB** (RTX 5090) | `Chiral-4.5 M` (`20.42 GiB`) / `Chiral-4.5` (`19.07 GiB`) | `q8_0` or `chiral_35` | `256K–1M` + MTP | `23.88 GiB` (256K `q8_0`) / `19.30 GiB` (4K) | `202.6 t/s` (`Chiral-4.5 M`, 256K mean) · `211.3 t/s` (`Chiral-4.5`, 4K) |
+
+**Pre-Quantized GGUF Weights (Hugging Face):**
+- **MoE (`24 GB` / `32 GB`):** [`Hypoxanthine/Qwen4-35B-A3B-Chiral-GGUF`](https://huggingface.co/Hypoxanthine/Qwen4-35B-A3B-Chiral-GGUF) (`Chiral-3.5` Fair/Release `15.22 GiB`, `Chiral-4.5 M` `20.42 GiB`, multi-domain imatrix)
+- **Dense (`16 GB` / `24 GB`):** [`Hypoxanthine/Qwen3.8-27B-Chiral-GGUF`](https://huggingface.co/Hypoxanthine/Qwen3.8-27B-Chiral-GGUF) (`Chiral-3.5` `12.10 GiB`, `Chiral-4.5` `14.65 GiB`, `Chiral-4.5 M` `15.61 GiB`, multi-domain imatrix)
 
 See **[`llama.cpp-chiral`](https://github.com/HypoxanthineOvO/llama.cpp-chiral)** for build flags, quantization commands, and ready-to-run `llama-server` presets.
 

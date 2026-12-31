@@ -8,6 +8,7 @@
 [![Formats](https://img.shields.io/badge/Formats-Chiral--3.5%20%7C%20Chiral--4.5%20%7C%20Chiral--KV--3.5-E11D48.svg)](docs/format_spec.md)
 [![Inference Engine](https://img.shields.io/badge/消费级单卡推理引擎-llama.cpp--chiral-0D9488.svg)](https://github.com/HypoxanthineOvO/llama.cpp-chiral)
 [![arXiv](https://img.shields.io/badge/arXiv-2612.42837-B31B1B.svg)](https://arxiv.org/abs/2612.42837)
+[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-预量化权重-F59E0B.svg)](https://huggingface.co/Hypoxanthine/Qwen4-35B-A3B-Chiral-GGUF)
 
 [English](README.md) · **简体中文** · [什么是 Chiral](#什么是-chiral) · [独立参考实现](#独立参考实现) · [消费级推理引擎](#消费级单卡推理工具包llamacpp-chiral) · [实测结果](#实测结果) · [引用](#引用)
 
@@ -106,6 +107,10 @@ model = quantize_model(model, fmt="chiral_35", importance_map=imp, packed=True)
 |---|---|---|---|---:|---|
 | **24 GB**（RTX 4090 / 3090） | `Chiral-3.5`（`15.22 GiB`） | `chiral_35`（无数据拟合） | **完整 1M + MTP（`d=2`）** | **`22.30 GiB`** | `192.6 t/s` (2K) · `157.1 t/s` (32K) · `98.3 t/s` (512K) · `58.9 t/s` (1M) |
 | **32 GB**（RTX 5090） | `Chiral-4.5 M`（`20.42 GiB`）/ `Chiral-4.5`（`19.07 GiB`） | `q8_0` 或 `chiral_35` | `256K–1M` + MTP | `23.88 GiB` (256K `q8_0`) / `19.30 GiB` (4K) | `202.6 t/s`（`Chiral-4.5 M`, 256K 均速）· `211.3 t/s`（`Chiral-4.5`, 4K） |
+
+**现成预量化 GGUF 权重（Hugging Face）：**
+- **MoE（24 GB / 32 GB 单卡）：** [`Hypoxanthine/Qwen4-35B-A3B-Chiral-GGUF`](https://huggingface.co/Hypoxanthine/Qwen4-35B-A3B-Chiral-GGUF)（`Chiral-3.5` 公平版/精炼版 `15.22 GiB`、`Chiral-4.5 M` `20.42 GiB` 与多域 imatrix）
+- **Dense（16 GB / 24 GB 单卡）：** [`Hypoxanthine/Qwen3.8-27B-Chiral-GGUF`](https://huggingface.co/Hypoxanthine/Qwen3.8-27B-Chiral-GGUF)（`Chiral-3.5` `12.10 GiB`、`Chiral-4.5` `14.65 GiB`、`Chiral-4.5 M` `15.61 GiB` 与多域 imatrix）
 
 完整编译、量化与一键启动命令见配套仓库 **[`llama.cpp-chiral`](https://github.com/HypoxanthineOvO/llama.cpp-chiral)**。
 
